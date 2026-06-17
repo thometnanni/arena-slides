@@ -8,16 +8,25 @@ function parseBoards() {
   const params = new URLSearchParams(window.location.search);
   const result = [];
   for (const [slug, value] of params) {
-    const match = value.match(/^loop-(\d+)$/);
+    const loopMatch = value.match(/loop-(\d+)/);
     result.push({
       slug,
-      autoplay: !!match,
-      interval: match ? parseInt(match[1], 10) : null,
+      autoplay: !!loopMatch,
+      interval: loopMatch ? parseInt(loopMatch[1], 10) : null,
+      reverse: value.includes("reverse"),
+      random: value.includes("random"),
       blocks: [],
       slideIndex: 0,
     });
   }
   return result;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
 }
 
 async function fetchAllBlocks(slug) {
@@ -159,7 +168,10 @@ async function init() {
     boards.map(async (b) => await fetchAllBlocks(b.slug)),
   );
   for (let i = 0; i < boards.length; i++) {
-    boards[i].blocks = filterBlocks(allContents[i]);
+    const board = boards[i];
+    board.blocks = filterBlocks(allContents[i]);
+    if (board.reverse) board.blocks.reverse();
+    if (board.random) shuffle(board.blocks);
   }
 
   renderBoard();
