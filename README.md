@@ -36,6 +36,40 @@ https://thometnanni.github.io/arena-slides/?board-one=loop-2500&board-two
 
 Boards play in sequence. Mix autoplay and manual boards freely.
 
+### Order modifiers
+
+Append `reverse` or `random` to any value to control slide order.
+
+```
+https://thometnanni.github.io/arena-slides/?your-board-slug=reverse
+https://thometnanni.github.io/arena-slides/?your-board-slug=loop-2500-random
+```
+
+Both work with and without autoplay, and can be combined (`loop-2500-reverse-random`).
+
+---
+
+## Offline use
+
+Download a board for offline playback with the included Node.js script (requires Node 18+).
+
+```
+node download.js "?your-board-slug=loop-2500" ./output-dir
+```
+
+The second argument is optional — it defaults to `arena-slides-{timestamp}`. The script accepts the same URL parameter string as the live site, including all modifiers (`loop`, `reverse`, `random`, multiple boards).
+
+It produces a self-contained directory:
+
+```
+output-dir/
+  index.html
+  media/
+    *.jpg / *.mp4 / ...
+```
+
+Open `index.html` directly in a browser — no server needed. Re-running the script skips already-downloaded files.
+
 ---
 
 ## Notes
