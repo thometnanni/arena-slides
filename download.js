@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const { createWriteStream, mkdirSync, existsSync, writeFileSync } = require("fs");
+const { createWriteStream, mkdirSync, existsSync, statSync, unlinkSync, writeFileSync } = require("fs");
 const { join, extname } = require("path");
 const { get: httpsGet } = require("https");
 const { get: httpGet } = require("http");
@@ -70,26 +70,41 @@ function getExtension(url) {
   return extname(clean) || ".bin";
 }
 
+function isDownloaded(dest) {
+  try { return existsSync(dest) && statSync(dest).size > 0; } catch (_) { return false; }
+}
+
+function cleanup(dest) {
+  try { unlinkSync(dest); } catch (_) {}
+}
+
+const DOWNLOAD_HEADERS = {
+  "Referer": "https://www.are.na/",
+  "User-Agent": "Mozilla/5.0 (compatible; arena-slides-downloader)",
+};
+
 function downloadFile(url, dest) {
   return new Promise((resolve, reject) => {
-    if (existsSync(dest)) { resolve(); return; }
+    if (isDownloaded(dest)) { resolve(false); return; }
     const getter = url.startsWith("https") ? httpsGet : httpGet;
     const file = createWriteStream(dest);
-    getter(url, (res) => {
+    getter(url, { headers: DOWNLOAD_HEADERS }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         file.destroy();
+        cleanup(dest);
         downloadFile(res.headers.location, dest).then(resolve).catch(reject);
         return;
       }
       if (res.statusCode !== 200) {
         file.destroy();
+        cleanup(dest);
         reject(new Error(`HTTP ${res.statusCode} for ${url}`));
         return;
       }
       res.pipe(file);
-      file.on("finish", () => file.close(resolve));
-      file.on("error", reject);
-    }).on("error", reject);
+      file.on("finish", () => file.close(() => resolve(true)));
+      file.on("error", (e) => { cleanup(dest); reject(e); });
+    }).on("error", (e) => { cleanup(dest); reject(e); });
   });
 }
 
@@ -305,8 +320,8 @@ async function main() {
       const dest = join(mediaDir, filename);
       process.stdout.write(`  ${filename} ... `);
       try {
-        await downloadFile(url, dest);
-        console.log(existsSync(dest) ? "ok" : "skipped");
+        const downloaded = await downloadFile(url, dest);
+        console.log(downloaded ? "ok" : "cached");
       } catch (e) {
         console.log(`failed (${e.message})`);
       }
